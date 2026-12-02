@@ -57,7 +57,7 @@
             }
     
             // Permite el origen del servidor de desarrollo de Vite
-            configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+            //configuration.setAllowedOrigins(List.of("http://localhost:5173"));
             // Permite los métodos necesarios para la API
             configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
             // Permite la cabecera Authorization imprescindible para el Bearer JWT
