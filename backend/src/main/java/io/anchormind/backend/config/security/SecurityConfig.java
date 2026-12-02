@@ -52,7 +52,7 @@
                 configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
             } else {
                 configuration.setAllowedOrigins(List.of("http://localhost:5173",
-                                                         "https://anchormind-frontend.vercel.app"
+                                                         "https://anchormind-frontend.vercel.app","https://anchormind-backend.onrender.com"
                 ));
             }
     
