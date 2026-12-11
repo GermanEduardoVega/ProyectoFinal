@@ -40,4 +40,4 @@ atlassian-ide-plugin.xml
 # --- Reglas de Rescate (Mantener wrappers) ---
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
-!**/src/test/**/build/
+!**/src/test/**/build/*~
