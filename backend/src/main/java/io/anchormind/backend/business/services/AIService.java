@@ -44,7 +44,7 @@ public class AIService {
     // Constantes para evitar "Magic Strings"
     private static final String GEMINI_HOST = "generativelanguage.googleapis.com";
     private static final String GEMINI_PATH = "/v1beta/models/gemini-2.5-flash:generateContent";
-    @Value("${GEMINI_API_KEY}")
+    @Value("${gemini.api.key}")
     private String apiKey;
     private static final Logger log = LoggerFactory.getLogger(AIService.class);
 

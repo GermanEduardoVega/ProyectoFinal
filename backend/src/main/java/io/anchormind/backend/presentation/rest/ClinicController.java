@@ -1,10 +1,7 @@
 package io.anchormind.backend.presentation.rest;
 
-import io.anchormind.backend.business.facade.impl.ClinicFacadeImpl;
-import io.anchormind.backend.business.services.impl.ClinicServiceImpl;
+import io.anchormind.backend.business.facade.ClinicFacade;
 import io.anchormind.backend.domain.dto.ClinicDTO;
-import io.anchormind.backend.domain.entities.Clinic;
-import io.anchormind.backend.presentation.rest.base.BaseControllerImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -13,9 +10,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/clinics")
 public class ClinicController {
-    private final ClinicFacadeImpl clinicFacade;
+    private final ClinicFacade clinicFacade;
 
-    public ClinicController(ClinicFacadeImpl clinicFacade) {
+    public ClinicController(ClinicFacade clinicFacade) {
         this.clinicFacade = clinicFacade;
     }
     /**

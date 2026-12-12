@@ -5,10 +5,12 @@ import io.anchormind.backend.domain.enums.Role;
 import io.anchormind.backend.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile({"dev", "local"})
 @RequiredArgsConstructor
 @Order(1) // Corre PRIMERO para asegurar que los usuarios existan
 public class UserTestRunner implements CommandLineRunner {
