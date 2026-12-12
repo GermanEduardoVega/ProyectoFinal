@@ -1,69 +1,70 @@
 package io.anchormind.backend.presentation.rest;
 
 import io.anchormind.backend.business.facade.AnxietyRecordFacade;
+import io.anchormind.backend.config.security.SecurityAuthorizationService;
 import io.anchormind.backend.domain.dto.AnxietyRecordDTO;
-import io.anchormind.backend.business.services.AIService;
-import io.anchormind.backend.business.services.AnxietyRecordService;
 import io.anchormind.backend.domain.dto.AnxietyRecordRequestDTO;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/anxiety-records")// La URL base
+@RequestMapping("/api/v1/anxiety-records")
 public class AnxietyRecordController {
 
-    // Marcamos como 'final' para que RequiredArgsConstructor los inyecte automáticamente
-
     private final AnxietyRecordFacade recordFacade;
+    private final SecurityAuthorizationService authorizationService;
 
-
-    public AnxietyRecordController(AnxietyRecordFacade recordFacade) {
+    public AnxietyRecordController(AnxietyRecordFacade recordFacade,
+                                   SecurityAuthorizationService authorizationService) {
         this.recordFacade = recordFacade;
+        this.authorizationService = authorizationService;
     }
 
-    // POST: Para recibir un nuevo registro desde el Front
     @PostMapping
-    @PreAuthorize("hasRole('PATIENT')") // 🔒 Solo pacientes añaden registros
+    @PreAuthorize("hasAnyRole('PATIENT', 'ADMIN')")
     public ResponseEntity<AnxietyRecordDTO> createRecord(
             @Valid @RequestBody AnxietyRecordRequestDTO requestDTO,
-            @RequestParam String username) {
-
-        // El controlador solo le pide al servicio de registros que haga su trabajo
+            @RequestParam String username,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) {
+        authorizationService.verifyCanCreateRecordForUser(username, jwt, authentication);
         AnxietyRecordDTO response = recordFacade.analyzeAndSave(requestDTO.getRawInput(), username);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // GET: Para obtener todos los registros
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')") // 🔒 Solo el superadmin puede auditar todo el sistema
-    public ResponseEntity<List<AnxietyRecordDTO>> getAllRecords() throws Exception {
-
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<AnxietyRecordDTO>> getAllRecords() {
         List<AnxietyRecordDTO> records = recordFacade.findAllRecords();
-
         return ResponseEntity.ok(records);
     }
 
-    // GET: Para obtener todos los registros de un paciente
     @GetMapping("/patient/{username}")
-    @PreAuthorize("hasRole('PATIENT') or hasRole('PROFESSIONAL')") // 🔒 El paciente ve su historial, su terapeuta también
-    public ResponseEntity<List<AnxietyRecordDTO>> getRecordsByPatient(@PathVariable String username) {
-
+    @PreAuthorize("hasAnyRole('PATIENT', 'PROFESSIONAL', 'CLINIC_ADMIN', 'ADMIN')")
+    public ResponseEntity<List<AnxietyRecordDTO>> getRecordsByPatient(
+            @PathVariable String username,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) {
+        authorizationService.verifyCanAccessPatientData(username, jwt, authentication);
         List<AnxietyRecordDTO> records = recordFacade.findRecordsByPatient(username);
         return ResponseEntity.ok(records);
     }
 
-
-    // GET: Para obtener todos los registros de una clínica
     @GetMapping("/clinic/{clinicId}")
-    @PreAuthorize("hasRole('CLINIC_ADMIN') or hasRole('ADMIN')") // 🔒 Profesionales o Admins ven estadísticas de clínica
-    public ResponseEntity<List<AnxietyRecordDTO>> getRecordsByClinic(@PathVariable Long clinicId) {
-        
+    @PreAuthorize("hasAnyRole('CLINIC_ADMIN', 'ADMIN')")
+    public ResponseEntity<List<AnxietyRecordDTO>> getRecordsByClinic(
+            @PathVariable Long clinicId,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) {
+        authorizationService.verifyCanAccessClinic(clinicId, jwt, authentication);
         return ResponseEntity.ok(recordFacade.findRecordsByClinic(clinicId));
     }
 }

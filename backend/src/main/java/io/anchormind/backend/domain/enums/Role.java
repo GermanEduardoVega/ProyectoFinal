@@ -3,5 +3,6 @@ package io.anchormind.backend.domain.enums;
 public enum Role {
     PATIENT,
     PROFESSIONAL,
-    CLINIC_ADMIN
+    CLINIC_ADMIN,
+    ADMIN
 }

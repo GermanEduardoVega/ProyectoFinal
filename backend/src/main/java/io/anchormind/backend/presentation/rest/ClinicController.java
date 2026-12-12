@@ -1,109 +1,87 @@
 package io.anchormind.backend.presentation.rest;
 
 import io.anchormind.backend.business.facade.ClinicFacade;
+import io.anchormind.backend.config.security.SecurityAuthorizationService;
 import io.anchormind.backend.domain.dto.ClinicDTO;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/clinics")
 public class ClinicController {
+
     private final ClinicFacade clinicFacade;
+    private final SecurityAuthorizationService authorizationService;
 
-    public ClinicController(ClinicFacade clinicFacade) {
+    public ClinicController(ClinicFacade clinicFacade, SecurityAuthorizationService authorizationService) {
         this.clinicFacade = clinicFacade;
+        this.authorizationService = authorizationService;
     }
-    /**
-     * PROCESO: Listado de Clínicas
-     * Adaptamos el método genérico para asegurar que devuelva la lógica
-     * procesada por tu ClinicServiceImpl.
-     */
 
-    // Listado de Clínicas
     @GetMapping("")
-    @PreAuthorize("hasRole('CLINIC_ADMIN') or hasRole('PROFESSIONAL') or hasRole('ADMIN')")
-    public ResponseEntity<?> getAll() {
-        try {
-
-            return ResponseEntity.status(HttpStatus.OK).body(clinicFacade.findAll());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("{\"error\":\"No se pudieron recuperar las clínicas.\"}");
+    @PreAuthorize("hasAnyRole('CLINIC_ADMIN', 'PROFESSIONAL', 'ADMIN')")
+    public ResponseEntity<List<ClinicDTO>> getAll(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) throws Exception {
+        if (authorizationService.hasRole(authentication, "ADMIN")) {
+            return ResponseEntity.ok(clinicFacade.findAll());
         }
+        Long clinicId = authorizationService.resolveAuthenticatedClinicId(jwt)
+                .orElseThrow(() -> new AccessDeniedException("No se pudo determinar la clínica del usuario autenticado."));
+        return ResponseEntity.ok(List.of(clinicFacade.findById(clinicId)));
     }
 
-    /**
-     * PROCESO: Creación Administrativa
-     * Aquí es donde el software se adapta a tu flujo:
-     * Recibimos un DTO y dejamos que el servicio especializado haga el mapeo.
-     */
-        @PostMapping("/create")
-        @PreAuthorize("hasRole('ADMIN')") // 🔒 Solo el superadmin del sistema puede dar de alta clínicas nuevas
-        public ResponseEntity<?> create(@RequestBody ClinicDTO dto) {
-        try {
-            // Llamamos al método específico que creaste en ClinicServiceImpl
-            return ResponseEntity.status(HttpStatus.CREATED).body(clinicFacade.save(dto));   //se ejecuta dentro de una transacción, mapea las entidades a DTOs y cierra la sesión de Hibernate.
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("{\"error\":\"No se pudo crear la clínica: " + e.getMessage() + "\"}");
-        }
+    @PostMapping("/create")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ClinicDTO> create(@Valid @RequestBody ClinicDTO dto) throws Exception {
+        return ResponseEntity.status(HttpStatus.CREATED).body(clinicFacade.save(dto));
     }
 
-    // Detalle por ID
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('CLINIC_ADMIN') or hasRole('PROFESSIONAL')")
-    public ResponseEntity<?> getOne(@PathVariable Long id) {
-        try {
-            // Ahora la fachada debe tener este método o llamar al service a través de ella
-            return ResponseEntity.status(HttpStatus.OK).body(clinicFacade.findById(id));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("{\"error\":\"" + e.getMessage() + "\"}");
-        }
+    @PreAuthorize("hasAnyRole('CLINIC_ADMIN', 'PROFESSIONAL', 'ADMIN')")
+    public ResponseEntity<ClinicDTO> getOne(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) throws Exception {
+        authorizationService.verifyCanAccessClinic(id, jwt, authentication);
+        return ResponseEntity.ok(clinicFacade.findById(id));
     }
 
-    // Detalle por Nombre (Búsqueda específica)
     @GetMapping("/search")
-    public ResponseEntity<?> getByName(@RequestParam String name) {
-        try {
-            return ResponseEntity.status(HttpStatus.OK).body(clinicFacade.findByName(name));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("{\"error\":\"" + e.getMessage() + "\"}");
-        }
+    @PreAuthorize("hasAnyRole('CLINIC_ADMIN', 'PROFESSIONAL', 'ADMIN')")
+    public ResponseEntity<ClinicDTO> getByName(
+            @RequestParam String name,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) throws Exception {
+        ClinicDTO clinic = clinicFacade.findByName(name);
+        authorizationService.verifyCanAccessClinic(clinic.id(), jwt, authentication);
+        return ResponseEntity.ok(clinic);
     }
 
-    // Actualización de datos institucionales
     @PutMapping("/update/{id}")
-    @PreAuthorize("hasRole('CLINIC_ADMIN')") // 🔒 Solo el administrador de dicha clínica puede editar sus datos
-    public ResponseEntity<?> updateInstitutional(@PathVariable Long id, @RequestBody ClinicDTO dto) {
-        try {
-            // Delegamos la actualización a la fachada
-            return ResponseEntity.status(HttpStatus.OK).body(clinicFacade.updateInstitutionalData(id, dto));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("{\"error\":\"No se pudo actualizar: " + e.getMessage() + "\"}");
-        }
+    @PreAuthorize("hasAnyRole('CLINIC_ADMIN', 'ADMIN')")
+    public ResponseEntity<ClinicDTO> updateInstitutional(
+            @PathVariable Long id,
+            @Valid @RequestBody ClinicDTO dto,
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication) throws Exception {
+        authorizationService.verifyCanAccessClinic(id, jwt, authentication);
+        return ResponseEntity.ok(clinicFacade.updateInstitutionalData(id, dto));
     }
 
-    /**
-     * PROCESO: Baja Lógica (Safe Delete)
-     * Sobrescribimos el delete genérico para que el software
-     * ejecute la desactivación y no la eliminación física.
-     */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')") // 🔒 Solo el superadmin puede deshabilitar una institución del sistema
-    public ResponseEntity<?> delete(@PathVariable Long id) {
-        try {
-            // Este método en ClinicServiceImpl ya lo programamos
-            // para que haga clinic.setActive(false)
-            clinicFacade.delete(id);
-            return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("{\"error\":\"No se pudo dar de baja la clínica: " + e.getMessage() + "\"}");
-        }
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> delete(@PathVariable Long id) throws Exception {
+        clinicFacade.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

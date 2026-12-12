@@ -34,14 +34,13 @@ public class UserMapper {
         if (dto == null) return null;
 
         User user = new User();
-        user.setUsername(dto.username());
-        user.setPassword(dto.password()); // Nota: En el futuro aquí usaremos BCrypt
-        user.setFullName(dto.fullName());
-        user.setEmail(dto.email());
+        user.setUsername(dto.username().trim());
+        user.setFullName(dto.fullName().trim());
+        user.setEmail(dto.email().trim().toLowerCase());
         user.setRole(dto.role());
         user.setActive(true);
 
-        // El vínculo con la clínica se hará en el Service antes de guardar
+        // El cifrado de contraseña (BCrypt) y el vínculo con la clínica se aplican en UserServiceImpl
         return user;
     }
 }

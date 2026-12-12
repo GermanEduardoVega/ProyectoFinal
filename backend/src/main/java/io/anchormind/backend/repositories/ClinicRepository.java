@@ -15,4 +15,6 @@ public interface ClinicRepository extends BaseRepository<Clinic, Long> {
     // Búsqueda específica por nombre (ignora mayúsculas/minúsculas)
     Optional<Clinic> findByNameIgnoreCaseAndActiveTrue(String name);
 
+    Optional<Clinic> findByIdAndActiveTrue(Long id);
+
 }
